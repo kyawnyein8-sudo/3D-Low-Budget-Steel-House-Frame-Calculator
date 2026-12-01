@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#111315">
+<title>3D Steel House Frame Calculator - KN Metal</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+:root{--bg:#111315;--panel:#181a1d;--input:#22252a;--border:#2f333a;--text:#e8eaed;--muted:#9aa0a6;--green:#15803d;--accent:#22c55e;--blue:#1d4ed8;--red:#9e2a2b}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Myanmar",sans-serif}
+body{background:var(--bg);color:var(--text);max-width:600px;margin:0 auto;padding-bottom:24px;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit}
+.header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border)}
+.header h1{font-size:16px;color:var(--accent);font-weight:700}
+.lang-toggle{display:flex;background:var(--input);border:1px solid var(--border);border-radius:7px;overflow:hidden}
+.lang-btn{padding:6px 10px;border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
+.lang-btn.active{background:var(--green);color:white}
+.canvas-wrapper{position:relative;height:320px;background:#121212;overflow:hidden;border-bottom:1px solid var(--border);touch-action:pan-y}
+#three-canvas{width:100%;height:100%;display:block;touch-action:none}
+.hint-badge,.phase-badge{position:absolute;background:rgba(24,26,29,.9);border:1px solid var(--border);padding:6px 9px;border-radius:7px;font-size:11px;pointer-events:none}
+.hint-badge{top:9px;right:9px}.phase-badge{bottom:9px;left:9px;background:rgba(158,42,43,.92);color:#fff}
+.controls{padding:12px 14px}.section-label{font-size:12px;color:var(--muted);margin:0 0 7px;font-weight:700}
+.preset-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-bottom:13px}
+.preset-btn,.step-btn,.sub-btn{background:var(--input);border:1px solid var(--border);color:var(--text);border-radius:7px;font-size:12px;font-weight:600;padding:9px 6px}
+.preset-btn.active,.sub-btn.active{border-color:var(--accent);background:rgba(34,197,94,.14);color:var(--accent)}
+.step-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:14px}
+.step-btn{font-size:11px;padding:8px 3px;color:var(--muted)}
+.step-btn.active{background:var(--red);border-color:#c94a4a;color:#fff}
+.input-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.input-group{display:flex;flex-direction:column;gap:5px;min-width:0}
+.input-group label{font-size:12px;color:var(--muted)}
+.input-group input,.input-group select{width:100%;min-width:0;background:var(--input);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:7px;font-size:14px;font-weight:600;outline:none}
+.input-group input:focus,.input-group select:focus{border-color:var(--accent)}
+.action-main{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.primary{padding:11px 7px;border:0;border-radius:8px;color:white;font-size:13px;font-weight:700}
+.green{background:var(--green)}.blue{background:var(--blue)}
+.action-sub{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:14px}
+.sub-btn{font-size:10.5px;padding:9px 2px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:11px;margin-bottom:10px}
+.card-title{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--accent);font-size:13px;font-weight:700;padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--border)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed #30343b;font-size:12px}
+.row:last-child{border-bottom:0}.row span:first-child{color:var(--muted)}.row span:last-child{color:var(--accent);font-weight:700;text-align:right}
+.note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px}
+.small-note{font-size:10px;color:#fbbf24;line-height:1.45;margin-top:8px}
+.status{font-size:11px;color:var(--muted);padding:0 2px 8px}
+@media(max-width:360px){.header h1{font-size:14px}.canvas-wrapper{height:280px}.step-btn{font-size:10px}.sub-btn{font-size:9.5px}}
+</style>
+</head>
+<body>
+<header class="header">
+  <h1 id="app-title">3D သံဖရိန်အိမ် တွက်ချက်စက်</h1>
+  <div class="lang-toggle">
+    <button class="lang-btn active" id="btn-lang-my" type="button" onclick="setLang('my')">မြန်မာ</button>
+    <button class="lang-btn" id="btn-lang-en" type="button" onclick="setLang('en')">EN</button>
+  </div>
+</header>
+
+<div class="canvas-wrapper" id="canvas-container">
+  <canvas id="three-canvas"></canvas>
+  <div class="hint-badge" id="hint-text">လှည့်ရန် ဆွဲပါ · Zoom လုပ်ရန် Pinch</div>
+  <div class="phase-badge" id="phase-indicator">အဆင့် ၄: အပြည့်အစုံ</div>
+</div>
+
+<main class="controls">
+  <div class="section-label" id="lbl-presets">အသင့်သုံး ဒီဇိုင်းများ (Presets)</div>
+  <div class="preset-grid">
+    <button class="preset-btn" id="preset-0" onclick="applyPreset(0)">10'×15' အိမ်ငယ်</button>
+    <button class="preset-btn active" id="preset-1" onclick="applyPreset(1)">15'×30' တစ်ထပ်အိမ်</button>
+    <button class="preset-btn" id="preset-2" onclick="applyPreset(2)">15'×24' ထပ်ခိုးပါ</button>
+    <button class="preset-btn" id="preset-3" onclick="applyPreset(3)">20'×15' အခုံးအမိုး</button>
+  </div>
+
+  <div class="section-label" id="lbl-steps">ဆောက်လုပ်မှုအဆင့်</div>
+  <div class="step-bar">
+    <button class="step-btn" id="step-1" onclick="setBuildStep(1)">၁. တိုင်များ</button>
+    <button class="step-btn" id="step-2" onclick="setBuildStep(2)">၂. ထုပ်/ထပ်ခိုး</button>
+    <button class="step-btn" id="step-3" onclick="setBuildStep(3)">၃. အမိုးဒိုင်း</button>
+    <button class="step-btn active" id="step-4" onclick="setBuildStep(4)">၄. အပြည့်အစုံ</button>
+  </div>
+
+  <div class="input-grid">
+    <div class="input-group"><label id="lbl-unit">ယူနစ် (Unit)</label>
+      <select id="unit-select" onchange="onUnitChange()"><option value="ft">Feet (ပေ / ft)</option><option value="m">Meter (မီတာ / m)</option></select>
+    </div>
+    <div class="input-group"><label id="lbl-roof-type">အမိုးပုံစံ (Roof)</label>
+      <select id="roof-type" onchange="updateAndDraw(true)"><option value="gable" id="opt-gable">တြိဂံဒိုင်း (Gable)</option><option value="arch" id="opt-arch">အခုံး (Arch)</option><option value="leanto" id="opt-leanto">တစ်ဖက်စောင်း (Lean-to)</option></select>
+    </div>
+    <div class="input-group"><label id="lbl-width">အိမ်အနံ (W)</label><input type="number" id="inp-width" value="15" min="4" step=".5"></div>
+    <div class="input-group"><label id="lbl-length">အိမ်အလျား (L)</label><input type="number" id="inp-length" value="30" min="4" step=".5"></div>
+    <div class="input-group"><label id="lbl-height">တိုင်အမြင့် (H)</label><input type="number" id="inp-height" value="10" min="6" step=".5"></div>
+    <div class="input-group"><label id="lbl-rise">အမိုးမြင့်တက်မှု (Rise)</label><input type="number" id="inp-rise" value="3.5" min=".5" step=".25"></div>
+    <div class="input-group"><label id="lbl-bay">Frame အကွာအဝေး (Bay)</label><input type="number" id="inp-bay" value="10" min="4" step=".5"></div>
+    <div class="input-group"><label id="lbl-mezz">ထပ်ခိုး (Mezzanine)</label>
+      <select id="mezz-select" onchange="updateAndDraw(true)"><option value="none" id="opt-mezz-no">မပါ (None)</option><option value="half" id="opt-mezz-half">တစ်ဝက် (Half)</option><option value="full" id="opt-mezz-full">အပြည့် (Full)</option></select>
+    </div>
+  </div>
+
+  <div class="action-main">
+    <button class="primary green" id="btn-redraw" onclick="updateAndDraw(true)">3D ပြန်ဆွဲမည်</button>
+    <button class="primary blue" id="btn-send" onclick="sendToTelegram()">Telegram သို့ပို့မည်</button>
+  </div>
+  <div class="action-sub">
+    <button class="sub-btn active" id="btn-wall" onclick="cycleWallMode()">🧱 နံရံ: အကြည်</button>
+    <button class="sub-btn" id="btn-png" onclick="exportPNG()">🖼️ PNG</button>
+    <button class="sub-btn active" id="btn-dim" onclick="toggleDimensions()">📏 Dim</button>
+    <button class="sub-btn" id="btn-reset" onclick="resetCamera()">🎥 Reset</button>
+  </div>
+  <div class="status" id="status-text">3D Model နှင့် ခန့်မှန်းပစ္စည်းစာရင်း</div>
+
+  <section class="card">
+    <div class="card-title"><span id="sum-header">ခန့်မှန်း သံစာရင်း</span><span id="sum-pipe-unit">20 ft / တစ်ချောင်း</span></div>
+    <div class="row"><span id="row-col-lbl">တိုင် (Columns)</span><span id="row-col-val">—</span></div>
+    <div class="row"><span id="row-beam-lbl">ထုပ်၊ ယောက်မ၊ Girts</span><span id="row-beam-val">—</span></div>
+    <div class="row"><span id="row-truss-lbl">အမိုးဒိုင်း (Trusses)</span><span id="row-truss-val">—</span></div>
+    <div class="row"><span id="row-purlin-lbl">Purlins</span><span id="row-purlin-val">—</span></div>
+    <div class="row"><span id="row-total-lbl">စုစုပေါင်း Stock အချောင်း</span><span id="row-total-val">—</span></div>
+    <div class="row"><span id="row-area-lbl">အမိုးဧရိယာ</span><span id="row-area-val">—</span></div>
+    <div class="row"><span id="row-members-lbl">Frame အရေအတွက်</span><span id="row-members-val">—</span></div>
+    <div class="note" id="sum-note">စုစုပေါင်းအရှည်ကို Stock length ဖြင့်စား၍ ၅% အလေအလွင့် ထည့်တွက်ထားသော အကြမ်းဖျဉ်းစာရင်းဖြစ်သည်။ Cutting optimization မဟုတ်ပါ။</div>
+    <div class="small-note" id="safety-note">သတိပြုရန် — ဤ 3D ပုံနှင့် သံစာရင်းသည် Concept / Budget Estimate သာဖြစ်ပြီး ဆောက်လုပ်ရေးအတွက် Structural Design မဟုတ်ပါ။</div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { try { tg.ready(); tg.expand(); } catch(e) {} }
+
+let currentLang='my', currentUnit='ft', buildStep=4, showDimensions=true, wallMode='glass', lastCalculation={};
+const FT_PER_M=3.280839895;
+const presets=[
+ {width:10,length:15,height:9,rise:2.5,bay:7.5,roof:'leanto',mezz:'none'},
+ {width:15,length:30,height:10,rise:3.5,bay:10,roof:'gable',mezz:'none'},
+ {width:15,length:24,height:12.5,rise:3.5,bay:8,roof:'gable',mezz:'half'},
+ {width:20,length:15,height:10,rise:4,bay:7.5,roof:'arch',mezz:'none'}
+];
+const tr={
+ my:{
+ title:'3D သံဖရိန်အိမ် တွက်ချက်စက်',hint:'လှည့်ရန် ဆွဲပါ · Zoom လုပ်ရန် Pinch / Scroll',
+ preset:'အသင့်သုံး ဒီဇိုင်းများ (Presets)',stepsTitle:'ဆောက်လုပ်မှုအဆင့်',
+ presets:["10'×15' အိမ်ငယ်","15'×30' တစ်ထပ်အိမ်","15'×24' ထပ်ခိုးပါ","20'×15' အခုံးအမိုး"],
+ steps:['၁. တိုင်များ','၂. ထုပ်/ထပ်ခိုး','၃. အမိုးဒိုင်း','၄. အပြည့်အစုံ'],
+ phases:['အဆင့် ၁: မတ်တိုင်များ','အဆင့် ၂: ထုပ်ဘောင်နှင့် ထပ်ခိုး','အဆင့် ၃: အမိုးဒိုင်းများ (Trusses)','အဆင့် ၄: Purlins၊ အမိုးနှင့် နံရံ'],
+ unit:'ယူနစ် (Unit)',roof:'အမိုးပုံစံ (Roof)',width:'အိမ်အနံ (W)',length:'အိမ်အလျား (L)',height:'တိုင်အမြင့် (H)',rise:'အမိုးမြင့်တက်မှု (Rise)',bay:'Frame အကွာအဝေး (Bay)',mezz:'ထပ်ခိုး (Mezzanine)',
+ gable:'တြိဂံဒိုင်း (Gable)',arch:'အခုံး (Arch)',leanto:'တစ်ဖက်စောင်း (Lean-to)',none:'မပါ (None)',half:'တစ်ဝက် (Half)',full:'အပြည့် (Full)',
+ redraw:'3D ပြန်ဆွဲမည်',send:'Telegram သို့ပို့မည်',png:'🖼️ PNG',dim:'📏 Dim',reset:'🎥 Reset',
+ wallNone:'🧱 နံရံ: မထည့်',wallGlass:'🧱 နံရံ: အကြည်',wallSolid:'🧱 နံရံ: အပြည့်',
+ sum:'ခန့်မှန်း သံစာရင်း',pipeFt:'20 ft / တစ်ချောင်း',pipeM:'6 m / တစ်ချောင်း',col:'တိုင်များ (Columns)',beam:'ထုပ်၊ ယောက်မ၊ Girts',truss:'အမိုးဒိုင်း (Trusses)',purlin:'Purlins',total:'စုစုပေါင်း Stock အချောင်း',area:'အမိုးဧရိယာ (Roof Area)',members:'Frame အရေအတွက်',
+ note:'စုစုပေါင်းအရှည်ကို Stock length ဖြင့်စား၍ ၅% အလေအလွင့် ထည့်တွက်ထားသော အကြမ်းဖျဉ်းစာရင်းဖြစ်သည်။ Cutting optimization မဟုတ်ပါ။',
+ safety:'သတိပြုရန် — ဤ 3D ပုံနှင့် သံစာရင်းသည် Concept / Budget Estimate သာဖြစ်ပြီး ဆောက်လုပ်ရေးအတွက် Structural Design မဟုတ်ပါ။',
+ error:'အတိုင်းအတာများကို မှန်ကန်သော အပေါင်းကိန်းများ ထည့်ပါ။',sent:'Telegram Bot သို့ Data ပို့ပြီးပါပြီ။',notTelegram:'Telegram Mini App မှ ဖွင့်ထားမှ Bot သို့ Data ပို့နိုင်ပါသည်။'
+ },
+ en:{
+ title:'3D Steel House Frame Calculator',hint:'Drag to rotate · Pinch / Scroll to zoom',
+ preset:'Popular Presets',stepsTitle:'Construction Phases',
+ presets:["10'×15' Small House","15'×30' Single Story","15'×24' Mezzanine","20'×15' Arch Roof"],
+ steps:['1. Columns','2. Beams/Loft','3. Roof Truss','4. Complete'],
+ phases:['Step 1: Main Columns','Step 2: Beams and Loft','Step 3: Roof Trusses','Step 4: Purlins, Roof & Walls'],
+ unit:'Measurement Unit',roof:'Roof Type',width:'House Width (W)',length:'House Length (L)',height:'Column Height (H)',rise:'Roof Rise',bay:'Frame Spacing (Bay)',mezz:'Mezzanine',
+ gable:'Gable Truss',arch:'Arch Roof',leanto:'Lean-to Roof',none:'None',half:'Half Loft',full:'Full Loft',
+ redraw:'Redraw 3D',send:'Send to Telegram',png:'🖼️ PNG',dim:'📏 Dim',reset:'🎥 Reset',
+ wallNone:'🧱 Wall: Off',wallGlass:'🧱 Wall: Clear',wallSolid:'🧱 Wall: Solid',
+ sum:'Estimated Steel Summary',pipeFt:'20 ft stock length',pipeM:'6 m stock length',col:'Columns',beam:'Beams, Joists and Girts',truss:'Roof Trusses',purlin:'Roof Purlins',total:'Total Stock Lengths',area:'Roof Sheet Area',members:'Number of Frames',
+ note:'Approximate total-length estimate with 5% waste. This is not an optimized cutting list.',
+ safety:'Notice: This model and quantity summary are concept / budget estimates only, not an engineered structural design.',
+ error:'Enter valid positive dimensions.',sent:'Data sent to the Telegram bot.',notTelegram:'Open this app as a Telegram Mini App to send data to the bot.'
+ }
+};
+
+const container=document.getElementById('canvas-container');
+const canvas=document.getElementById('three-canvas');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x121212);
+const camera=new THREE.PerspectiveCamera(42,1,0.1,5000);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setSize(container.clientWidth,container.clientHeight,false);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=.075; controls.minDistance=2; controls.maxDistance=2500;
+controls.maxPolarAngle=Math.PI*.495;
+scene.add(new THREE.AmbientLight(0xffffff,.75));
+const keyLight=new THREE.DirectionalLight(0xffffff,.9); keyLight.position.set(30,55,35); scene.add(keyLight);
+const fillLight=new THREE.DirectionalLight(0xffeedd,.35); fillLight.position.set(-30,20,-25); scene.add(fillLight);
+const grid=new THREE.GridHelper(200,100,0x3b3f46,0x23262b); scene.add(grid);
+const structure=new THREE.Group(), dimensions=new THREE.Group(); scene.add(structure,dimensions);
+
+const matMain=new THREE.MeshStandardMaterial({color:0x8b2518,roughness:.48,metalness:.28});
+const matSecondary=new THREE.MeshStandardMaterial({color:0xb23a2c,roughness:.5,metalness:.25});
+const matPlate=new THREE.MeshStandardMaterial({color:0x59616b,roughness:.6,metalness:.5});
+const matRoof=new THREE.MeshStandardMaterial({color:0x38bdf8,transparent:true,opacity:.27,side:THREE.DoubleSide,depthWrite:false});
+const matWallGlass=new THREE.MeshStandardMaterial({color:0x94a3b8,transparent:true,opacity:.22,roughness:.3,metalness:.1,side:THREE.DoubleSide,depthWrite:false});
+const matWallSolid=new THREE.MeshStandardMaterial({color:0x334155,roughness:.75,metalness:.15,side:THREE.DoubleSide});
+
+function addMember(group,a,b,thick=.18,material=matMain,depth=thick){
+ const v=new THREE.Vector3().subVectors(b,a), len=v.length();
+ if(len<.0001)return null;
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(thick,len,depth),material);
+ mesh.position.copy(a).add(b).multiplyScalar(.5);
+ mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());
+ group.add(mesh); return mesh;
+}
+function addLine(group,points,material){
+ const geo=new THREE.BufferGeometry().setFromPoints(points);
+ const line=new THREE.Line(geo,material); group.add(line); return line;
+}
+function addQuad(group,p1,p2,p3,p4,material){
+ const verts=new Float32Array([
+  p1.x,p1.y,p1.z, p2.x,p2.y,p2.z, p3.x,p3.y,p3.z,
+  p1.x,p1.y,p1.z, p3.x,p3.y,p3.z, p4.x,p4.y,p4.z
+ ]);
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.BufferAttribute(verts,3));
+ geo.computeVertexNormals();
+ group.add(new THREE.Mesh(geo,material));
+}
+function disposeGroup(group){
+ while(group.children.length){
+  const obj=group.children.pop();
+  if(obj.geometry)obj.geometry.dispose();
+  if(obj.material){
+   const mats=Array.isArray(obj.material)?obj.material:[obj.material];
+   mats.forEach(m=>{if(m.map && m.map!==null)m.map.dispose(); if(m!==matMain&&m!==matSecondary&&m!==matPlate&&m!==matRoof&&m!==matWallGlass&&m!==matWallSolid)m.dispose();});
+  }
+ }
+}
+function makeLabel(text,color='#22c55e'){
+ const c=document.createElement('canvas'); c.width=512;c.height=128;
+ const ctx=c.getContext('2d'); if(!ctx)return null;
+ ctx.fillStyle='rgba(17,19,21,.88)'; ctx.beginPath();
+ if(typeof ctx.roundRect==='function')ctx.roundRect(12,12,488,104,18);
+ else ctx.rect(12,12,488,104);
+ ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=5;ctx.stroke();
+ ctx.font='bold 46px sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,66,460);
+ const texture=new THREE.CanvasTexture(c);
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthTest:false,transparent:true}));
+ sprite.scale.set(5.6,1.4,1);return sprite;
+}
+function addDimension(a,b,label,color=0x22c55e,css='#22c55e'){
+ const lineMat=new THREE.LineBasicMaterial({color});
+ addLine(dimensions,[a,b],lineMat);
+ const dotGeo=new THREE.SphereGeometry(.12,8,8),dotMat=new THREE.MeshBasicMaterial({color});
+ [a,b].forEach(p=>{const dot=new THREE.Mesh(dotGeo,dotMat);dot.position.copy(p);dimensions.add(dot);});
+ const mid=a.clone().add(b).multiplyScalar(.5);mid.y+=.45;
+ const sprite=makeLabel(label,css);if(sprite){sprite.position.copy(mid);dimensions.add(sprite);}
+}
+function readInputs(){
+ const factor=currentUnit==='m'?FT_PER_M:1;
+ const ids=['width','length','height','rise','bay'];
+ const vals={};
+ for(const k of ids){
+  const n=Number(document.getElementById('inp-'+k).value);
+  if(!Number.isFinite(n)||n<=0)throw new Error('invalid');
+  vals[k]=n*factor;
+ }
+ if(vals.width<4||vals.length<4||vals.height<4||vals.bay<1)throw new Error('invalid');
+ vals.roof=document.getElementById('roof-type').value;
+ vals.mezz=document.getElementById('mezz-select').value;
+ vals.factor=factor; vals.raw={};
+ ids.forEach(k=>vals.raw[k]=Number(document.getElementById('inp-'+k).value));
+ return vals;
+}
+function fitCamera(W,L,H){
+ const center=new THREE.Vector3(0,H*.43,0);
+ const radius=Math.sqrt(W*W+L*L+H*H)*.55+2;
+ const fov=camera.fov*Math.PI/180;
+ const distance=radius/Math.sin(fov/2)*.78;
+ camera.near=Math.max(.1,distance/1000);camera.far=Math.max(2000,distance*12);
+ camera.position.set(center.x+distance*.78,center.y+distance*.52,center.z+distance*.9);
+ camera.updateProjectionMatrix();controls.target.copy(center);
+ controls.minDistance=Math.max(1,radius*.12);controls.maxDistance=Math.max(100,radius*8);controls.update();
+}
+function resetCamera(){try{const d=readInputs();fitCamera(d.width,d.length,d.height+d.rise);}catch(e){fitCamera(15,30,14);}}
+
+function updateAndDraw(centerCamera=false){
+ let d;
+ try{d=readInputs();}catch(e){alert(tr[currentLang].error);return;}
+ disposeGroup(structure);disposeGroup(dimensions);
+ const {width:W,length:L,height:H,rise,bay,roof,mezz}=d;
+ const hw=W/2,hl=L/2,over=Math.min(1,W*.06);
+ const frameCount=Math.max(2,Math.ceil(L/bay)+1);
+ const actualBay=L/(frameCount-1);
+ const totals={col:0,beam:0,truss:0,purlin:0};
+ const add=(a,b,type,thick,material=matMain,depth=thick)=>{
+  addMember(structure,a,b,thick,material,depth);
+  totals[type]+=a.distanceTo(b);
+ };
+ const leftEave=H, rightEave=roof==='leanto'?H+rise:H;
+
+ // STEP 1: columns & base plates
+ for(let i=0;i<frameCount;i++){
+  const z=-hl+i*actualBay;
+  if(buildStep>=1){
+   add(new THREE.Vector3(-hw,0,z),new THREE.Vector3(-hw,H,z),'col',.33,matMain);
+   add(new THREE.Vector3(hw,0,z),new THREE.Vector3(hw,rightEave,z),'col',.33,matMain);
+   if((i===0||i===frameCount-1)&&W>=14&&roof!=='leanto'){
+    add(new THREE.Vector3(0,0,z),new THREE.Vector3(0,H,z),'col',.29,matMain);
+   }
+   for(const x of [-hw,hw]){
+    const plate=new THREE.Mesh(new THREE.BoxGeometry(.75,.09,.75),matPlate);
+    plate.position.set(x,.045,z);structure.add(plate);
+   }
+  }
+ }
+
+ // STEP 2: Beams, girts & mezzanine (NO X-BRACING)
+ if(buildStep>=2){
+  add(new THREE.Vector3(-hw,H,-hl),new THREE.Vector3(-hw,H,hl),'beam',.28);
+  add(new THREE.Vector3(hw,rightEave,-hl),new THREE.Vector3(hw,rightEave,hl),'beam',.28);
+  add(new THREE.Vector3(-hw,H,-hl),new THREE.Vector3(hw,rightEave,-hl),'beam',.28);
+  add(new THREE.Vector3(-hw,H,hl),new THREE.Vector3(hw,rightEave,hl),'beam',.28);
+  // Ground tie beams
+  add(new THREE.Vector3(-hw,.18,-hl),new THREE.Vector3(-hw,.18,hl),'beam',.24,matSecondary);
+  add(new THREE.Vector3(hw,.18,-hl),new THREE.Vector3(hw,.18,hl),'beam',.24,matSecondary);
+  add(new THREE.Vector3(-hw,.18,-hl),new THREE.Vector3(hw,.18,-hl),'beam',.24,matSecondary);
+  add(new THREE.Vector3(-hw,.18,hl),new THREE.Vector3(hw,.18,hl),'beam',.24,matSecondary);
+  // Wall girts
+  const girtRows=Math.max(1,Math.floor((H-1.2)/3.5));
+  for(let r=1;r<=girtRows;r++){
+   const y=H*r/(girtRows+1);
+   add(new THREE.Vector3(-hw,y,-hl),new THREE.Vector3(-hw,y,hl),'beam',.14,matSecondary);
+   add(new THREE.Vector3(hw,y,-hl),new THREE.Vector3(hw,y,hl),'beam',.14,matSecondary);
+  }
+  for(let r=1;r<=2;r++){
+   const y=H*r/3;
+   add(new THREE.Vector3(-hw,y,-hl),new THREE.Vector3(hw,y,-hl),'beam',.14,matSecondary);
+   add(new THREE.Vector3(-hw,y,hl),new THREE.Vector3(hw,y,hl),'beam',.14,matSecondary);
+  }
+ }
+
+ // Mezzanine framing
+ if(mezz!=='none'&&buildStep>=2){
+  const mz=Math.min(H*.62,8);
+  const z0=-hl,z1=mezz==='half'?0:hl,ml=z1-z0;
+  add(new THREE.Vector3(-hw,mz,z0),new THREE.Vector3(-hw,mz,z1),'beam',.24,matSecondary);
+  add(new THREE.Vector3(hw,mz,z0),new THREE.Vector3(hw,mz,z1),'beam',.24,matSecondary);
+  add(new THREE.Vector3(-hw,mz,z0),new THREE.Vector3(hw,mz,z0),'beam',.24,matSecondary);
+  add(new THREE.Vector3(-hw,mz,z1),new THREE.Vector3(hw,mz,z1),'beam',.24,matSecondary);
+  const joistSpacing=2.5;
+  const joistCount=Math.max(1,Math.ceil(ml/joistSpacing));
+  for(let j=1;j<joistCount;j++){
+   const z=z0+ml*j/joistCount;
+   add(new THREE.Vector3(-hw,mz,z),new THREE.Vector3(hw,mz,z),'beam',.17,matSecondary);
+  }
+ }
+
+ // STEP 3: Roof trusses
+ if(buildStep>=3){
+  for(let i=0;i<frameCount;i++){
+   const z=-hl+i*actualBay;
+   if(roof==='gable'){
+    const pL=new THREE.Vector3(-hw-over,H-over*rise/hw,z);
+    const pR=new THREE.Vector3(hw+over,H-over*rise/hw,z);
+    const peak=new THREE.Vector3(0,H+rise,z);
+    const bl=new THREE.Vector3(-hw,H,z),br=new THREE.Vector3(hw,H,z),mid=new THREE.Vector3(0,H,z);
+    add(pL,peak,'truss',.19);add(peak,pR,'truss',.19);add(bl,br,'truss',.17);
+    add(mid,peak,'truss',.15,matSecondary);
+    const mL=bl.clone().lerp(peak,.5),mR=br.clone().lerp(peak,.5);
+    add(mid,mL,'truss',.13,matSecondary);add(mid,mR,'truss',.13,matSecondary);
+   }else if(roof==='arch'){
+    const span=hw+over,segments=16,depth=.8;
+    let prevT=null,prevB=null;
+    for(let s=0;s<=segments;s++){
+     const x=-span+2*span*s/segments,y=H+rise*(1-Math.pow(x/span,2));
+     const top=new THREE.Vector3(x,y,z),bot=new THREE.Vector3(x,y-depth,z);
+     if(prevT){
+      add(prevT,top,'truss',.17);add(prevB,bot,'truss',.15);
+      add(bot,top,'truss',.12,matSecondary);add(prevB,top,'truss',.12,matSecondary);
+     }
+     prevT=top;prevB=bot;
+    }
+   }else{
+    const low=new THREE.Vector3(-hw-over,H-over*rise/W,z);
+    const high=new THREE.Vector3(hw+over,H+rise+over*rise/W,z);
+    add(low,high,'truss',.19);
+   }
+  }
+ }
+
+ // STEP 4: Purlins, Roof & Wall Cladding
+ if(buildStep>=4){
+  const span=hw+over;
+  if(roof==='gable'){
+   const slopeLength=Math.hypot(span,rise+over*rise/hw);
+   const count=Math.max(3,Math.ceil(slopeLength/2.5)+1);
+   for(let i=0;i<count;i++){
+    const f=i/(count-1),x=span*f;
+    const y=H+rise-f*(rise+over*rise/hw)+.13;
+    add(new THREE.Vector3(-x,y,-hl-over),new THREE.Vector3(-x,y,hl+over),'purlin',.14,matSecondary);
+    add(new THREE.Vector3(x,y,-hl-over),new THREE.Vector3(x,y,hl+over),'purlin',.14,matSecondary);
+   }
+   addRoofStrip([[-span,H-over*rise/hw],[0,H+rise],[span,H-over*rise/hw]],hl+over);
+  }else if(roof==='arch'){
+   const count=Math.max(7,Math.ceil((2*span)/2.2));
+   for(let i=0;i<count;i++){
+    const x=-span+2*span*i/(count-1),y=H+rise*(1-Math.pow(x/span,2))+.13;
+    add(new THREE.Vector3(x,y,-hl-over),new THREE.Vector3(x,y,hl+over),'purlin',.14,matSecondary);
+   }
+   const pts=[];for(let i=0;i<=32;i++){const x=-span+2*span*i/32;pts.push([x,H+rise*(1-Math.pow(x/span,2))+.18]);}
+   addRoofStrip(pts,hl+over);
+  }else{
+   const full=2*span,slope=rise/W,sloped=Math.hypot(full,full*slope);
+   const count=Math.max(4,Math.ceil(sloped/2.5)+1);
+   for(let i=0;i<count;i++){
+    const f=i/(count-1),x=-span+full*f,y=H-over*slope+full*slope*f+.13;
+    add(new THREE.Vector3(x,y,-hl-over),new THREE.Vector3(x,y,hl+over),'purlin',.14,matSecondary);
+   }
+   addRoofStrip([[-span,H-over*slope],[span,H+rise+over*slope]],hl+over);
+  }
+
+  // Render Wall Cladding based on wallMode
+  if(wallMode!=='none'){
+   const wMat = wallMode==='solid' ? matWallSolid : matWallGlass;
+   const out = .18; // slight offset outside column centers
+   // Left & Right Side Walls
+   addQuad(structure, new THREE.Vector3(-hw-out,0,-hl), new THREE.Vector3(-hw-out,0,hl), new THREE.Vector3(-hw-out,H,hl), new THREE.Vector3(-hw-out,H,-hl), wMat);
+   addQuad(structure, new THREE.Vector3(hw+out,0,-hl), new THREE.Vector3(hw+out,0,hl), new THREE.Vector3(hw+out,rightEave,hl), new THREE.Vector3(hw+out,rightEave,-hl), wMat);
+   // Front & Back End Walls + Gable/Roof ends
+   for(const zEnd of [-hl-out, hl+out]){
+    addQuad(structure, new THREE.Vector3(-hw,0,zEnd), new THREE.Vector3(hw,0,zEnd), new THREE.Vector3(hw,rightEave,zEnd), new THREE.Vector3(-hw,H,zEnd), wMat);
+    if(roof==='gable'){
+     const verts=new Float32Array([-hw,H,zEnd, hw,H,zEnd, 0,H+rise,zEnd]);
+     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(verts,3));geo.computeVertexNormals();
+     structure.add(new THREE.Mesh(geo,wMat));
+    }else if(roof==='arch'){
+     const segs=16,verts=[];
+     for(let s=0;s<segs;s++){
+      const x1=-hw+W*s/segs, y1=H+rise*(1-Math.pow(x1/(hw+over),2));
+      const x2=-hw+W*(s+1)/segs, y2=H+rise*(1-Math.pow(x2/(hw+over),2));
+      verts.push(x1,H,zEnd, x2,H,zEnd, x2,y2,zEnd, x1,H,zEnd, x2,y2,zEnd, x1,y1,zEnd);
+     }
+     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.computeVertexNormals();
+     structure.add(new THREE.Mesh(geo,wMat));
+    }
+   }
+  }
+ }
+
+ function addRoofStrip(profile,zHalf){
+  const verts=[],indices=[];
+  profile.forEach(p=>{verts.push(p[0],p[1],-zHalf,p[0],p[1],zHalf);});
+  for(let i=0;i<profile.length-1;i++){
+   const a=i*2,b=a+1,c=a+2,e=a+3;indices.push(a,b,c,b,e,c);
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(indices);geo.computeVertexNormals();
+  structure.add(new THREE.Mesh(geo,matRoof));
+ }
+
+ if(showDimensions){
+  const unit=currentUnit==='ft'?"'":' m';
+  const fmt=n=>(n/d.factor).toFixed(currentUnit==='ft'?1:2)+unit;
+  addDimension(new THREE.Vector3(-hw,.25,hl+2),new THREE.Vector3(hw,.25,hl+2),'W: '+fmt(W));
+  addDimension(new THREE.Vector3(hw+2,.25,-hl),new THREE.Vector3(hw+2,.25,hl),'L: '+fmt(L));
+  addDimension(new THREE.Vector3(-hw-1.5,0,hl),new THREE.Vector3(-hw-1.5,H,hl),'H: '+fmt(H),0x38bdf8,'#38bdf8');
+  addDimension(new THREE.Vector3(0,0,-hl-2),new THREE.Vector3(0,H+rise,-hl-2),'Peak: '+fmt(H+rise),0xf59e0b,'#f59e0b');
+ }
+
+ const stockFt=currentUnit==='ft'?20:6*FT_PER_M;
+ const waste=1.05;
+ const counts={};
+ Object.keys(totals).forEach(k=>counts[k]=Math.ceil(totals[k]*waste/stockFt));
+ const total=counts.col+counts.beam+counts.truss+counts.purlin;
+ const roofArea=calculateRoofArea(roof,W,L,rise,over);
+ function calculateRoofArea(type,w,l,r,o){
+  const half=w/2+o,len=l+2*o;
+  if(type==='gable')return 2*Math.hypot(half,r+o*r/(w/2))*len;
+  if(type==='leanto')return Math.hypot(w+2*o,(w+2*o)*r/w)*len;
+  const span=half,arc=w+2*o;return arc*(1+(2/3)*Math.pow(r/span,2))*len;
+ }
+ const unitWord=currentLang==='my'?'ချောင်း':'pcs';
+ document.getElementById('row-col-val').textContent=counts.col+' '+unitWord;
+ document.getElementById('row-beam-val').textContent=counts.beam+' '+unitWord;
+ document.getElementById('row-truss-val').textContent=counts.truss+' '+unitWord;
+ document.getElementById('row-purlin-val').textContent=counts.purlin+' '+unitWord;
+ document.getElementById('row-total-val').textContent=total+' '+unitWord;
+ document.getElementById('row-area-val').textContent=currentUnit==='ft'?roofArea.toFixed(0)+' sq.ft':(roofArea*.092903).toFixed(1)+' sq.m';
+ document.getElementById('row-members-val').textContent=frameCount;
+
+ lastCalculation={
+  type:'steel_house_frame',width:d.raw.width,length:d.raw.length,height:d.raw.height,rise:d.raw.rise,bay:d.raw.bay,
+  unit:currentUnit,roofType:roof,mezzType:mezz,wallMode,frameCount,stockLength:currentUnit==='ft'?'20 ft':'6 m',
+  estimatedStock:{columns:counts.col,beamsAndGirts:counts.beam,trusses:counts.truss,purlins:counts.purlin,total},
+  approximateMemberLengthFt:Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,Number(v.toFixed(2))])),
+  roofAreaSqFt:Number(roofArea.toFixed(1)),wasteAllowancePercent:5,estimateOnly:true
+ };
+ if(centerCamera)fitCamera(W+over*2,L+over*2,H+rise+1);
+ document.getElementById('phase-indicator').textContent=tr[currentLang].phases[buildStep-1];
+}
+function applyPreset(i){
+ const p=presets[i];if(!p)return;
+ document.querySelectorAll('.preset-btn').forEach((b,j)=>b.classList.toggle('active',i===j));
+ const div=currentUnit==='m'?FT_PER_M:1,dec=currentUnit==='m'?2:1;
+ ['width','length','height','rise','bay'].forEach(k=>document.getElementById('inp-'+k).value=(p[k]/div).toFixed(dec));
+ document.getElementById('roof-type').value=p.roof;document.getElementById('mezz-select').value=p.mezz;
+ updateAndDraw(true);
+}
+function setBuildStep(s){
+ buildStep=s;for(let i=1;i<=4;i++)document.getElementById('step-'+i).classList.toggle('active',i===s);
+ document.getElementById('phase-indicator').textContent=tr[currentLang].phases[s-1];updateAndDraw(false);
+}
+function cycleWallMode(){
+ const modes=['none','glass','solid'];
+ wallMode=modes[(modes.indexOf(wallMode)+1)%modes.length];
+ updateWallButton();
+ updateAndDraw(false);
+}
+function updateWallButton(){
+ const btn=document.getElementById('btn-wall');
+ const t=tr[currentLang];
+ btn.classList.toggle('active',wallMode!=='none');
+ btn.textContent = wallMode==='none'?t.wallNone : (wallMode==='glass'?t.wallGlass : t.wallSolid);
+}
+function toggleDimensions(){showDimensions=!showDimensions;document.getElementById('btn-dim').classList.toggle('active',showDimensions);updateAndDraw(false);}
+function onUnitChange(){
+ const next=document.getElementById('unit-select').value;if(next===currentUnit)return;
+ const factor=next==='m'?1/FT_PER_M:FT_PER_M,dec=next==='m'?2:1;
+ ['width','length','height','rise','bay'].forEach(k=>{const el=document.getElementById('inp-'+k);el.value=(Number(el.value)*factor).toFixed(dec);});
+ currentUnit=next;setLang(currentLang);updateAndDraw(true);
+}
+function setLang(lang){
+ currentLang=lang;const t=tr[lang];
+ document.getElementById('btn-lang-my').classList.toggle('active',lang==='my');
+ document.getElementById('btn-lang-en').classList.toggle('active',lang==='en');
+ const set=(id,v)=>document.getElementById(id).textContent=v;
+ set('app-title',t.title);set('hint-text',t.hint);set('lbl-presets',t.preset);set('lbl-steps',t.stepsTitle);
+ t.presets.forEach((v,i)=>set('preset-'+i,v));t.steps.forEach((v,i)=>set('step-'+(i+1),v));
+ set('phase-indicator',t.phases[buildStep-1]);set('lbl-unit',t.unit);set('lbl-roof-type',t.roof);
+ set('opt-gable',t.gable);set('opt-arch',t.arch);set('opt-leanto',t.leanto);
+ set('lbl-width',t.width);set('lbl-length',t.length);set('lbl-height',t.height);set('lbl-rise',t.rise);set('lbl-bay',t.bay);set('lbl-mezz',t.mezz);
+ set('opt-mezz-no',t.none);set('opt-mezz-half',t.half);set('opt-mezz-full',t.full);
+ set('btn-redraw',t.redraw);set('btn-send',t.send);set('btn-png',t.png);set('btn-dim',t.dim);set('btn-reset',t.reset);
+ updateWallButton();
+ set('sum-header',t.sum);set('sum-pipe-unit',currentUnit==='ft'?t.pipeFt:t.pipeM);
+ set('row-col-lbl',t.col);set('row-beam-lbl',t.beam);set('row-truss-lbl',t.truss);set('row-purlin-lbl',t.purlin);
+ set('row-total-lbl',t.total);set('row-area-lbl',t.area);set('row-members-lbl',t.members);set('sum-note',t.note);set('safety-note',t.safety);
+}
+function exportPNG(){
+ try{
+  renderer.render(scene,camera);
+  const url=renderer.domElement.toDataURL('image/png');
+  const a=document.createElement('a');a.href=url;
+  a.download=`KN-Steel-House-${lastCalculation.width||'model'}x${lastCalculation.length||''}${lastCalculation.unit||''}.png`;
+  document.body.appendChild(a);a.click();a.remove();
+ }catch(e){alert(currentLang==='my'?'PNG ထုတ်မရပါ။ Browser ခွင့်ပြုချက်ကို စစ်ဆေးပါ။':'Could not export PNG in this browser.');}
+}
+function sendToTelegram(){
+ if(!lastCalculation||!lastCalculation.type){updateAndDraw(false);}
+ const payload=JSON.stringify(lastCalculation);
+ if(tg&&typeof tg.sendData==='function'){
+  try{tg.sendData(payload);}catch(e){alert(tr[currentLang].notTelegram);}
+ }else{
+  const msg=tr[currentLang].notTelegram;
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(payload).then(()=>alert(msg+'\nData copied to clipboard.')).catch(()=>alert(msg));}
+  else alert(msg);
+ }
+}
+window.addEventListener('resize',()=>{
+ const w=container.clientWidth,h=container.clientHeight;
+ camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);
+});
+if(window.ResizeObserver){new ResizeObserver(()=>{const w=container.clientWidth,h=container.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}).observe(container);}
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
+applyPreset(1);animate();
+</script>
+</body>
+</html>
